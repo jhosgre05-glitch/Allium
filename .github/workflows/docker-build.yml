@@ -1,7 +1,10 @@
 name: Build Geode Mod
 
 on:
+  workflow_dispatch:
   push:
+    branches:
+      - "**"
 
 jobs:
   build:
@@ -9,15 +12,12 @@ jobs:
       fail-fast: false
       matrix:
         config:
-        - target: win
-        # see warning above
-        - target: macm1
-        - target: macintel
-        # this works too
-        # - target: mac
-        - target: ios
-        - target: android32
-        - target: android64
+          - target: win
+          - target: macm1
+          - target: macintel
+          - target: ios
+          - target: android32
+          - target: android64
 
     name: Build ${{ matrix.config.target }}
     runs-on: ubuntu-latest
