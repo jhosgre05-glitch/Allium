@@ -37,7 +37,7 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
             Mod::get()->setSavedValue("allium-build-tab-announcement-shown", true);
         }
 
-        alpha::editor_tabs::addTab("allium" _spr, alpha::editor_tabs::BUILD,
+        alpha::editor_tabs::addTab("allium"_spr, alpha::editor_tabs::BUILD,
             [this] {
                 m_fields->m_buttonBar = AlliumButtonBar::create(this);
                 return m_fields->m_buttonBar->getButtonBar();
