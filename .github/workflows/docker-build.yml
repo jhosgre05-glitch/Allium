@@ -13,22 +13,72 @@ jobs:
       matrix:
         config:
           - target: win
+            image: windows
+            binary: win
           - target: macm1
+            image: macos
+            binary: mac
           - target: macintel
+            image: macos
+            binary: mac
           - target: ios
+            image: ios
+            binary: ios
           - target: android32
+            image: android
+            binary: android32
           - target: android64
+            image: android
+            binary: android64
 
-    name: Build ${{ matrix.config.target }}
+    name: Build ${{ matrix.config.target }} (Geode 5.11.2)
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: geode-sdk/build-geode-mod-docker@v1
+      - name: Checkout Geode bindings
+        uses: actions/checkout@v7
         with:
-          target: ${{ matrix.config.target }}
-          upload: true
+          repository: geode-sdk/bindings
+          path: bindings
+
+      - name: Build with pinned Geode SDK
+        env:
+          IMAGE: ${{ matrix.config.image }}
+          TARGET: ${{ matrix.config.target }}
+          BINARY: ${{ matrix.config.binary }}
+        run: |
+          docker run --rm \
+            -e TARGET="$TARGET" \
+            -e BINARY="$BINARY" \
+            -v "$PWD:/src" \
+            -v "$PWD/bindings:/bindings" \
+            -w /src \
+            "ghcr.io/geode-sdk/tools:$IMAGE-latest" \
+            bash -euxo pipefail -c '
+              git clone --depth 1 --branch v5.11.2 https://github.com/geode-sdk/geode.git /opt/geode
+              mkdir -p /opt/geode/bin/5.11.2
+              curl -fL "https://github.com/geode-sdk/geode/releases/download/v5.11.2/geode-v5.11.2-${BINARY}.zip" -o /tmp/geode-binaries.zip
+              unzip -q /tmp/geode-binaries.zip -d /opt/geode/bin/5.11.2
+              curl -fL https://raw.githubusercontent.com/geode-sdk/geode-docker/main/docker/CMakePresets.json -o /docker/CMakePresets.json
+              export GEODE_SDK=/opt/geode
+              export GEODE_BINDINGS_REPO_PATH=/bindings
+              cmake --preset "$TARGET" --presets-file /docker/CMakePresets.json -DGEODE_DISABLE_PRECOMPILED_HEADERS=ON -DGEODE_DONT_INSTALL_MODS=ON
+              cmake --build --preset "$TARGET" --presets-file /docker/CMakePresets.json --parallel
+            '
+
+      - name: Collect built mod
+        run: |
+          mkdir -p /tmp/output
+          find "build-${{ matrix.config.target }}" -type f -name '*.geode' -exec cp {} /tmp/output/ \;
+          test -n "$(find /tmp/output -maxdepth 1 -name '*.geode' -print -quit)"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: geode-build-${{ matrix.config.target }}
+          path: /tmp/output/*.geode
+          if-no-files-found: error
 
   merge:
     name: Merge
